@@ -284,18 +284,18 @@ export function createCarVisual(assets, liveryKey, blobTexture) {
 
   // ---- Orient: yaw the diagonal source model until it faces -Z, then scale --
   const yawFix = new THREE.Group();
+  yawFix.rotation.y = orientYaw;   // raw source yaw -> +X right, -Z front
   yawFix.scale.setScalar(scale);
-  const stage = new THREE.Group();
-  stage.rotation.y = orientYaw; // stage space: +X = right, +Y = up, -Z = front
-  stage.add(model);
-  yawFix.add(stage);
+  yawFix.add(model);
+  const recenter = new THREE.Group(); // oriented, scaled, then centred on the ground
+  recenter.add(yawFix);
   const modelRoot = new THREE.Group();
-  modelRoot.add(yawFix);
+  modelRoot.add(recenter);
   modelRoot.updateMatrixWorld(true);
 
   // ---- Re-parent wheel parts into steering / spin pivots ---------------------
-  // Grouping happens in stage space so steering is a clean rotation about Y
-  // and wheel spin a clean rotation about X.
+  // Pivots live directly in `recenter` space, where axes are clean:
+  // +X = right (axle / spin), +Y = up (steering), -Z = front.
   const wheelParts = [];
   model.traverse((o) => {
     if (!o.isMesh) return;
@@ -303,29 +303,33 @@ export function createCarVisual(assets, liveryKey, blobTexture) {
     if (matName === 'llanta' || matName === 'gt_rin' || matName === 'disk') wheelParts.push(o);
   });
   const clusters = [];
+  const UP = new THREE.Vector3(0, 1, 0);
   for (const part of wheelParts) {
-    const worldC = new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
-    const c = stage.worldToLocal(worldC.clone()); // stage-local (unscaled) coordinates
+    // Stage-local (unscaled, source-oriented) centre for grouping.
+    const c = new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3())
+      .applyMatrix4(new THREE.Matrix4().copy(yawFix.matrixWorld).invert());
     let cl = clusters.find((k) => k.center.distanceToSquared(c) < 9);
     if (!cl) { cl = { center: c.clone(), parts: [] }; clusters.push(cl); }
     cl.parts.push(part);
   }
   const wheels = [];
   for (const cluster of clusters) {
+    const aligned = cluster.center.clone().applyAxisAngle(UP, orientYaw); // raw -> aligned (pre-scale)
     const steerPivot = new THREE.Group();
-    steerPivot.position.copy(cluster.center);
-    stage.add(steerPivot);
+    steerPivot.position.copy(aligned.multiplyScalar(scale));
+    recenter.add(steerPivot);
     const spinPivot = new THREE.Group();
     steerPivot.add(spinPivot);
+    recenter.updateMatrixWorld(true);
     for (const part of cluster.parts) spinPivot.attach(part);
-    const key = `${cluster.center.x > 0 ? 'R' : 'L'}${cluster.center.z > 0 ? 'Rear' : 'Front'}`;
-    wheels.push({ key, isFront: cluster.center.z < 0, steerPivot, spinPivot });
+    const key = `${aligned.x > 0 ? 'R' : 'L'}${aligned.z > 0 ? 'Rear' : 'Front'}`;
+    wheels.push({ key, isFront: aligned.z < 0, steerPivot, spinPivot });
   }
 
   // Sit the car on the ground and centre it over its footprint.
-  const box = new THREE.Box3().setFromObject(yawFix);
+  const box = new THREE.Box3().setFromObject(recenter);
   const center = box.getCenter(new THREE.Vector3());
-  yawFix.position.set(-center.x, -box.min.y, -center.z);
+  recenter.position.set(-center.x, -box.min.y, -center.z);
   modelRoot.updateMatrixWorld(true);
 
   // ---- Car hierarchy ---------------------------------------------------------
@@ -918,7 +922,7 @@ export function resolveCarCollisions(cars) {
       // Project relative offset into A's frame
       const long = dx * a.fx + dz * a.fz;
       const lat = dx * a.rx + dz * a.rz;
-      const halfLong = 4.38, halfWide = 1.94;
+      const halfLong = 2.32, halfWide = 0.98; // match the 4.62 m x 1.94 m supercar body
       if (Math.abs(long) < halfLong && Math.abs(lat) < halfWide) {
         const overlapLong = halfLong - Math.abs(long);
         const overlapLat = halfWide - Math.abs(lat);

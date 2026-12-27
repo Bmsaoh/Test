@@ -7,7 +7,7 @@ export const SAMPLE_COUNT = 900;
 export const HALF_WIDTH = 6.6;
 export const BARRIER_OFFSET = 2.9;             // visual guardrail distance from edge
 export const BARRIER_VISUAL = HALF_WIDTH + BARRIER_OFFSET;
-export const BARRIER_LIMIT = HALF_WIDTH + 2.15; // car centre collision boundary
+export const BARRIER_LIMIT = HALF_WIDTH + BARRIER_OFFSET - 0.95; // car centre stops at the guardrail
 export const RUNOFF_WIDTH = 3.0;
 
 // Control points [x, z, elevation]. Counter-clockwise loop hugging a coastal mountain.

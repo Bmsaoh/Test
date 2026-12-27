@@ -489,7 +489,7 @@ export function makeSkyTexture(sunDir) {
       [80, 360, 1.1, 0.62], [830, 330, 1.15, 0.55], [1500, 330, 1.2, 0.6],
     ];
     ctx.save();
-    ctx.filter = 'blur(2.2px)';
+    ctx.filter = 'blur(11px)';
     for (const [cx, cy, sc, op] of clouds) {
       const nearSun = Math.abs(((cx - sx + w * 1.5) % w) - w / 2) < 260;
       drawCloudBank(cx, cy, sc, nearSun ? coolPalette : darkPalette, (nearSun ? 0.72 : 0.82) * op);

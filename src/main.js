@@ -578,7 +578,7 @@ function goRace() {
   race.lastGearSeen = player.gearDisplay;
 }
 
-function onPlayerLap(l, lapTime, isBestOfRace) {
+function onPlayerLap(l, lapTime, isBestOfRace, isFinal = false) {
   const laps = settings.laps;
   const personal = personalBest == null || lapTime < personalBest - 1e-6;
   if (personal) {
@@ -592,7 +592,7 @@ function onPlayerLap(l, lapTime, isBestOfRace) {
   else if (personal) { sub += ' · Personal best'; cls = 'personal'; }
   else if (isBestOfRace) { sub += ' · Fastest lap'; cls = 'fastest'; }
   const finalUpcoming = l === laps - 1;
-  if (l < laps) {
+  if (!isFinal && l < laps) {
     showBanner(finalUpcoming ? 'Final Lap' : `Lap ${l} Complete`, sub, cls, 2.8);
   }
   audio.tone(personal ? 'best' : 'lap');
@@ -884,7 +884,7 @@ function stepRace(dt) {
         const isBestOfRace = !c.bestLap || lapTime < c.bestLap;
         if (lapTime < c.bestLap) c.bestLap = lapTime;
         if (!race.fastest || lapTime < race.fastest.time) race.fastest = { time: lapTime, car: c };
-        if (c.isPlayer && !c.finished && l < settings.laps) onPlayerLap(l, lapTime, isBestOfRace);
+        if (c.isPlayer && !c.finished) onPlayerLap(l, lapTime, isBestOfRace, l >= settings.laps);
       }
       c.lapsDone = completed;
       c.lapsCrossed = completed;
@@ -911,19 +911,36 @@ function stepRace(dt) {
 // ---------------------------------------------------------------------------
 function computeChasePose(car, mode, outPos, outLook) {
   const sf = clamp(car.speed / 79.5, 0, 1);
+  // Velocity direction: used to counter the smoothing lag of the follow camera
+  // so the car keeps the same framing at 60 km/h and at 280 km/h.
+  let vdx = 0, vdz = 0;
+  if (car.speed > 0.5) {
+    const vx = car.fx * car.vLong + car.rx * car.vLat;
+    const vz = car.fz * car.vLong + car.rz * car.vLat;
+    const il = 1 / Math.max(0.001, Math.hypot(vx, vz));
+    vdx = vx * il; vdz = vz * il;
+  }
   if (mode.id === 'hood') {
-    outPos.set(car.pos.x + car.fx * 0.62, car.pos.y + 1.08, car.pos.z + car.fz * 0.62);
-    outLook.set(car.pos.x + car.fx * 30, car.pos.y + 0.15, car.pos.z + car.fz * 30);
+    // Just above the bonnet, ahead of the windscreen so the interior never
+    // blocks the view, looking gently down the road.
+    const leadP = car.speed / 20, leadL = car.speed / 22;
+    outPos.set(
+      car.pos.x + car.fx * 1.95 + vdx * leadP,
+      car.pos.y + 1.0,
+      car.pos.z + car.fz * 1.95 + vdz * leadP,
+    );
+    outLook.set(
+      car.pos.x + car.fx * 36 + vdx * leadL,
+      car.pos.y + 0.85,
+      car.pos.z + car.fz * 36 + vdz * leadL,
+    );
     return mode.fov + sf * 9;
   }
   let fx = car.fx, fz = car.fz;
   if (car.speed > 5) {
-    const vx = car.fx * car.vLong + car.rx * car.vLat;
-    const vz = car.fz * car.vLong + car.rz * car.vLat;
-    const il = 1 / Math.max(0.001, Math.hypot(vx, vz));
     const k = 0.3;
-    fx = fx * (1 - k) + vx * il * k;
-    fz = fz * (1 - k) + vz * il * k;
+    fx = fx * (1 - k) + vdx * k;
+    fz = fz * (1 - k) + vdz * k;
     const l = Math.hypot(fx, fz) || 1;
     fx /= l; fz /= l;
   }
@@ -933,8 +950,17 @@ function computeChasePose(car, mode, outPos, outLook) {
   } else {
     dist = 8.7 + sf * 2.3; height = 2.85 + sf * 0.4; ahead = 6.6 + sf * 5.5; lookH = 1.12;
   }
-  outPos.set(car.pos.x - fx * dist, car.pos.y + height, car.pos.z - fz * dist);
-  outLook.set(car.pos.x + fx * ahead, car.pos.y + lookH, car.pos.z + fz * ahead);
+  const leadP = car.speed / 6.0, leadL = car.speed / 9.0;
+  outPos.set(
+    car.pos.x - fx * dist + vdx * leadP,
+    car.pos.y + height,
+    car.pos.z - fz * dist + vdz * leadP,
+  );
+  outLook.set(
+    car.pos.x + fx * ahead + vdx * leadL,
+    car.pos.y + lookH,
+    car.pos.z + fz * ahead + vdz * leadL,
+  );
   return mode.fov + sf * 11;
 }
 
