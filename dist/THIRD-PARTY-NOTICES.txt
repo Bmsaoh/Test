@@ -1,0 +1,13 @@
+Apex GP — Riviera Coast Circuit
+================================
+
+3D car model: "3d model Supercar GT" by zizian (https://sketchfab.com/zizian)
+License: Creative Commons Attribution (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+Source: https://sketchfab.com/3d-models/none-7900878b89b24523a4cafdb4eeb3b9c1
+The model has been re-scaled, re-oriented and its paint has been recoloured in code for the different liveries.
+
+Fonts: Barlow Condensed and Manrope (via @fontsource), licensed under the SIL Open Font License 1.1.
+
+Rendering: Three.js (MIT License) — https://threejs.org
+
+All other geometry, trackside textures, sky, audio and gameplay are generated procedurally in code.
